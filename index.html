@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timetable Generator</title>
+    <style>
+        /* Existing table and other CSS */
+        table {
+            width: 80%;
+            margin: 20px auto;
+            border-collapse: collapse;
+            background-color: #2b2b3d;
+            border-radius: 8px;
+        }
+        table, th, td {
+            border: 1px solid #57576e;
+        }
+        th, td {
+            padding: 10px;
+            text-align: center;
+            color: #ffffff;
+        }
+        th {
+            background: #3b3b57;
+        }
+        tr:nth-child(even) {
+            background: #242438;
+        }
+        tr:hover {
+            background: #33334d;
+        }
+
+        /* Lighting Effect for Buttons */
+        button {
+            display: inline-block;
+            padding: 12px 20px;
+            background: linear-gradient(90deg, #f7c08a, #ff7e7e);
+            color: #1e1e2f;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        /* Lighting Effect on Hover */
+        button:hover {
+            transform: scale(1.1); /* Button grows on hover */
+            box-shadow: 0 0 15px 5px #ff7e7e; /* Glowing effect */
+        }
+
+        /* Lighting animation behind the button */
+        button:hover:after {
+            left: 100%;
+        }
+
+        /* Glow Effect */
+        button:after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 200%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.3);
+            transform: skewX(-45deg);
+            transition: left 0.5s ease;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Timetable Generator</h1>
+
+    <!-- Add Class Form -->
+    <h2>Add Class</h2>
+    <form id="classForm">
+        <label for="className">Class Name:</label>
+        <input type="text" id="className" required><br>
+
+        <label for="classSubjects">Subjects (comma separated):</label>
+        <input type="text" id="classSubjects" required><br>
+
+        <button type="submit">Add Class</button>
+    </form>
+
+    <hr>
+
+    <!-- Assign Teachers to Subjects in a Class -->
+    <h2>Assign Teachers to Subjects</h2>
+    <form id="assignTeachersForm">
+        <label for="classSelect">Select Class:</label>
+        <select id="classSelect"></select><br>
+
+        <label for="subjectSelect">Select Subject(s):</label>
+        <select id="subjectSelect" multiple>
+            <option value="SPM">SPM</option>
+            <option value="BDA">BDA</option>
+            <option value="Computer Networks">Computer Networks</option>
+            <option value="DAA">DAA</option>
+            <option value="Web Technologies">Web Technologies</option>
+            <option value="AI">AI</option>
+        </select><br>
+
+        <label for="teacherSelect">Select Teacher(s):</label>
+        <select id="teacherSelect" multiple>
+            <option value="HOD Sir">HOD Sir</option>
+            <option value="Bhargavi">Bhargavi</option>
+            <option value="Sowjanya">Sowjanya</option>
+            <option value="Jayalakshmi">Jayalakshmi</option>
+            <option value="Pandu Ranga">Pandu Ranga</option>
+            <option value="BDA Mam">BDA Mam</option>
+        </select><br>
+
+        <label for="subjectTime">Enter Time(s) for Subject (comma separated, e.g., 8:10 AM, 9:10 AM):</label>
+        <input type="text" id="subjectTime" placeholder="e.g., 8:10 AM, 9:10 AM" required><br>
+
+        <button type="submit">Assign Teacher & Time</button>
+    </form>
+
+    <hr>
+
+    <!-- Button to Generate Timetable -->
+    <button id="generateBtn">Generate Timetable</button>
+
+    <!-- Button to Delete Table -->
+    <button id="deleteBtn">Delete Table</button>
+
+    <!-- Button to Save Data -->
+    <button id="saveBtn">Save Data</button>
+
+    <!-- Table to Display Timetable -->
+    <div id="timetableContainer"></div>
+
+    <hr>
+
+    <script>
+        let timetableData = []; // Array to store timetable data for table display
+
+        // Add Class Form Submission
+        document.getElementById('classForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            const className = document.getElementById('className').value;
+            const classSubjects = document.getElementById('classSubjects').value.split(',');
+
+            fetch('http://localhost:3000/add-class', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ className, subjects: classSubjects })
+            })
+            .then(response => response.json())
+            .then(data => {
+                // After class is added, reload the classes dropdown
+                loadClasses();
+                document.getElementById('classForm').reset();  // Reset the form after submission
+            });
+        });
+
+        // Load Classes into the Select Dropdown
+        function loadClasses() {
+            fetch('http://localhost:3000/get-classes')
+                .then(response => response.json())
+                .then(classes => {
+                    const classSelect = document.getElementById('classSelect');
+                    classSelect.innerHTML = ''; // Clear current options
+                    classes.forEach(cls => {
+                        const option = document.createElement('option');
+                        option.value = cls.className;
+                        option.textContent = cls.className;
+                        classSelect.appendChild(option);
+                    });
+                });
+        }
+
+        loadClasses(); // Load classes on page load
+
+        // Assign Teachers and Times to Subjects
+        document.getElementById('assignTeachersForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            const className = document.getElementById('classSelect').value;
+            const subjects = Array.from(document.getElementById('subjectSelect').selectedOptions).map(option => option.value);
+            const teachers = Array.from(document.getElementById('teacherSelect').selectedOptions).map(option => option.value);
+            const times = document.getElementById('subjectTime').value.split(',');
+
+            // Store the data for later display
+            timetableData.push({ className, subjects, teachers, times });
+
+            // Clear the form after submission
+            document.getElementById('assignTeachersForm').reset();
+        });
+
+        // Generate Timetable Button Click
+        document.getElementById('generateBtn').addEventListener('click', function () {
+            displayTimetable(timetableData); // Display the timetable as a table
+        });
+
+        // Function to Display Timetable in Table Format
+        function displayTimetable(timetable) {
+            const timetableContainer = document.getElementById('timetableContainer');
+            timetableContainer.innerHTML = ''; // Clear existing content
+
+            if (timetable.length === 0) {
+                timetableContainer.innerHTML = '<p>No data available for the timetable.</p>';
+                return;
+            }
+
+            const table = document.createElement('table');
+            const headerRow = document.createElement('tr');
+            headerRow.innerHTML = '<th>Class</th><th>Subject</th><th>Teacher</th><th>Time</th>';
+            table.appendChild(headerRow);
+
+            timetable.forEach(entry => {
+                const { className, subjects, teachers, times } = entry;
+
+                // Ensure each subject has corresponding teacher and time
+                subjects.forEach((subject, index) => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${className}</td>
+                        <td>${subject}</td>
+                        <td>${teachers[index]}</td>
+                        <td>${times[index]}</td>
+                    `;
+                    table.appendChild(row);
+                });
+            });
+
+            timetableContainer.appendChild(table); // Append the table to the container
+        }
+
+        // Save Data Button Click
+        document.getElementById('saveBtn').addEventListener('click', function () {
+            // Save timetable data to localStorage
+            localStorage.setItem('timetableData', JSON.stringify(timetableData));
+            alert('Data Saved!');
+        });
+
+        // Delete Table Button Click
+        document.getElementById('deleteBtn').addEventListener('click', function () {
+            const timetableContainer = document.getElementById('timetableContainer');
+            timetableContainer.innerHTML = ''; // Clear the table content
+            timetableData = []; // Clear the stored timetable data
+            localStorage.removeItem('timetableData'); // Remove the saved data from localStorage
+            alert('Table Deleted!');
+        });
+
+        // On Page Load, Check if Data Exists in LocalStorage
+        window.onload = function () {
+            const savedData = localStorage.getItem('timetableData');
+            if (savedData) {
+                timetableData = JSON.parse(savedData); // Restore saved data
+                displayTimetable(timetableData); // Display the saved timetable
+            }
+        };
+    </script>
+
+</body>
+</html>
